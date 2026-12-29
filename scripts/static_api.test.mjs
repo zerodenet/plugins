@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { artifactSizeLabel, hostVersionLabel } from '../src/lib/presentation.mjs';
-import { buildStaticPage } from './static_api.mjs';
+import { buildDirectory, buildStaticPage } from './static_api.mjs';
 
 const release = (channel) => ({
   version: channel === 'stable' ? '1.0.0' : '1.1.0-dev.1',
@@ -78,4 +78,18 @@ test('permission expansion remains in host API without granting another release 
   assert.ok(dev.releases[0].capabilities.every((value) => dev.capabilities.includes(value)));
   const stable = buildStaticPage(data, 'zboard', 'stable').items[0].targets[0];
   assert.deepEqual(stable.releases[0].capabilities, ['zboard.config.v1']);
+});
+
+test('discovery preserves registered identities without releases and excludes withdrawals', () => {
+  const product = { id: 'org.example.product', targets: [{ host: 'zboard', package_id: 'example.board',
+    capabilities: [], surfaces: [] }], publisher: { id: 'example' } };
+  const registry = { schema_version: 3, products: [product, { ...product, withdrawn: true }] };
+  const { plugins } = buildDirectory(registry, 'zboard');
+  assert.equal(plugins.length, 1);
+  assert.equal(plugins[0].product_id, product.id);
+  assert.equal(plugins[0].id, 'example.board');
+  assert.deepEqual(plugins[0].publisher, product.publisher);
+  assert.equal('releases' in plugins[0], false);
+  assert.deepEqual(buildDirectory(registry, 'znet-sink').plugins, []);
+  assert.throws(() => buildDirectory(registry, 'other'));
 });

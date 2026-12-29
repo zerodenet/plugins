@@ -6,6 +6,9 @@ const base = `/${configuredBase.replace(/^\/+|\/+$/g, '')}${configuredBase === '
 const required = [
   'marketplace-snapshot.json',
   'api/plugins.json',
+  'api/catalogs/plugins.json',
+  'api/catalogs/zboard.json',
+  'api/catalogs/znet-sink.json',
   'api/plugins/zboard/stable.json',
   'api/plugins/zboard/rc.json',
   'api/plugins/zboard/dev.json',
@@ -24,6 +27,13 @@ for (const path of required) {
 
 const fullSnapshot = JSON.parse(await readFile(new URL('api/plugins.json', dist), 'utf8'));
 for (const host of ['zboard', 'znet-sink']) {
+  const directory = JSON.parse(await readFile(new URL(`api/catalogs/${host}.json`, dist), 'utf8'));
+  const legacy = JSON.parse(await readFile(new URL(`../catalogs/${host}.json`, import.meta.url), 'utf8'));
+  const { isDeepStrictEqual } = await import('node:util');
+  if (directory.host !== host || directory.plugins.some(p => !p.product_id || p.releases)
+      || !isDeepStrictEqual(directory.plugins.map(({ product_id, ...plugin }) => plugin), legacy.plugins)) {
+    throw new Error(`invalid ${host} directory projection`);
+  }
   for (const channel of ['stable', 'rc', 'dev']) {
     const path = `api/plugins/${host}/${channel}.json`;
     const page = JSON.parse(await readFile(new URL(path, dist), 'utf8'));

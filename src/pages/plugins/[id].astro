@@ -28,7 +28,8 @@ const dateLabel = (value: string) => new Intl.DateTimeFormat('zh-CN', {
       </div>
     </div>
     <div class="detail-actions">
-      <a class="button primary" href={product.repository}>查看源代码</a>
+      <a class="button primary" href={releasesUrl}>查看作者发布的版本</a>
+      <a class="button" href={product.repository}>查看源代码</a>
       {product.homepage && <a class="button" href={product.homepage}>项目主页</a>}
       {product.documentation && <a class="button" href={product.documentation}>安装与使用文档</a>}
       <a class="button" href="#release-history">查看发布记录</a>
@@ -40,6 +41,7 @@ const dateLabel = (value: string) => new Intl.DateTimeFormat('zh-CN', {
       <section id="compatibility">
         <p class="eyebrow">兼容信息</p>
         <h2>适配与安装</h2>
+        <p>以下记录可能滞后。请在对应宿主中检查更新，或前往发布者仓库查看最新发行。</p>
         <div class="target-list">
           {product.targets.map((target) => {
             const release = latest(target);
@@ -49,10 +51,10 @@ const dateLabel = (value: string) => new Intl.DateTimeFormat('zh-CN', {
                 {release && <span class={`channel ${release.channel}`}>{channelDescription(release.channel) || release.channel}</span>}
               </div>
               {release ? <>
-                <p>当前版本 <strong>{release.version}</strong></p>
+                <p>已收录版本 <strong>{release.version}</strong></p>
                 <p>支持宿主版本 <code>{hostVersionLabel(release.host_version)}</code></p>
                 <div class="artifact-list">{release.artifacts.map((artifact) => <a href={artifact.url} title={`${artifact.size} 字节`}>{artifact.os}/{artifact.arch} · {artifactSizeLabel(artifact.size)}</a>)}</div>
-              </> : <p>该目标当前没有通过市场清单校验的安装产物。</p>}
+              </> : <p>暂未收录适用于此宿主的安装包。</p>}
             </div>;
           })}
         </div>

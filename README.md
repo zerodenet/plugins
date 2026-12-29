@@ -12,6 +12,8 @@ Publishers own Stable, RC and Dev releases and packages in their repositories. T
 
 The production domain is `plugins.zerodenet.org`, served through Cloudflare Pages with GitHub Pages as a fallback. [ZBoard](catalogs/zboard.json) and [ZNet Sink](catalogs/znet-sink.json) schema-v2 catalogs remain generated compatibility projections.
 
+New hosts read `/api/catalogs/{host}.json` for discovery and check the registered GitHub Releases directly. Publishing a new version requires no marketplace rebuild.
+
 ## Register once
 
 1. Maintain a stable product/package identity, publisher signing identity, license and source repository.

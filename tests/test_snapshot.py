@@ -45,6 +45,34 @@ class SnapshotTest(unittest.TestCase):
         self.assertTrue(snapshot["products"][0]["release_feed"][0]["validated"])
         self.assertEqual(snapshot["sources"]["stale_products"], [])
 
+    def test_no_stale_release_survives_identity_change(self):
+        class Offline:
+            def releases(self, repository):
+                raise OSError("offline")
+        doc = fixture(self.product)
+        old = build(self.registry, None, {self.product["id"]: [doc]})["products"][0]
+        for field in ("repository", "publisher", "targets"):
+            changed = copy.deepcopy(old)
+            if field == "targets":
+                changed["targets"][0]["package_id"] = "example.different"
+            else:
+                changed[field] = "different"
+            result = build(self.registry, Offline(), previous={old["id"]: changed})["products"][0]
+            self.assertFalse(any(t["releases"] for t in result["targets"]))
+
+    def test_explicit_host_requirements_are_preserved(self):
+        doc = fixture(self.product)
+        target = doc["release"]["targets"][0]
+        target.update(api_version=1, requires_methods=["example_read"])
+        result = build(self.registry, None, {self.product["id"]: [doc]})["products"][0]
+        release = next(t for t in result["targets"] if t["releases"])["releases"][0]
+        self.assertEqual(release["requires_methods"], ["example_read"])
+        self.assertEqual(release["api_version"], 1)
+        target["requires_methods"] = ["bad method"]
+        from marketplace_schema import validate_release_manifest
+        with self.assertRaises(ValueError):
+            validate_release_manifest(doc)
+
     def test_release_feed_includes_prereleases_without_making_them_stable(self):
         records = [fixture(self.product, version="1.1.0-rc.1", release_channel="rc")]
         product = build(self.registry, None, {self.product["id"]: records})["products"][0]

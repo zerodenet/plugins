@@ -172,7 +172,16 @@ def validate_release_manifest(value, product=None):
     registration = {item["host"]: item for item in (product or {}).get("targets", [])}
     seen = set()
     for target in release["targets"]:
-        fields(target, ("host", "package_id", "host_version", "surfaces", "capabilities", "artifacts"))
+        fields(target, ("host", "package_id", "host_version", "surfaces", "capabilities", "artifacts"),
+               ("api_version", "requires_methods", "ui_bridge"))
+        for field in ("api_version", "ui_bridge"):
+            if field in target:
+                require(type(target[field]) is int and target[field] > 0, "invalid host API version")
+        if "requires_methods" in target:
+            methods = target["requires_methods"]
+            require(target["host"] == "znet-sink" and strings(methods, 128) and len(methods) <= 32
+                    and all(re.fullmatch(r"[a-z][a-z0-9_]*", m) for m in methods), "invalid SDK method requirements")
+        require("ui_bridge" not in target or target["host"] == "zboard", "invalid UI bridge host")
         host = target["host"]
         require(host in HOSTS and host not in seen and ID.fullmatch(target["package_id"]), "invalid or duplicate release target")
         seen.add(host)

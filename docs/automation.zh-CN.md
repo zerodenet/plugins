@@ -15,6 +15,6 @@
 
 ## 发布
 
-`publish-marketplace.yml` 在相关 main 变更、每三小时或手动运行时取得有界发行元数据；来源故障保留上次可用信息，同一快照分别构建 GitHub Pages 和 Cloudflare Pages。权限和界面扩大不会过滤版本，宿主独立校验和授权所选安装包。
+`refresh-snapshot.yml` 每三小时请求刷新网站和旧版快照，定时任务停用不影响新版宿主查询发布者版本。`publish-marketplace.yml` 在相关 main 变更或收到手动调度时取得有界发行元数据；来源故障保留上次可用信息，同一快照分别构建 GitHub Pages 和 Cloudflare Pages。权限和界面扩大不会过滤版本，宿主独立校验和授权所选安装包。
 
-Cloudflare Direct Upload 使用 `CLOUDFLARE_ACCOUNT_ID`、`CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_PLUGINS_PROJECT`（默认 `zero-plugins`）。生产域名为 `plugins.zerodenet.org`，GitHub Pages 保留 `/plugins/` 备用路径。宿主请求 `/api/plugins/{host}/{channel}.json` 并本地筛选平台/版本。凭据只存在于 CI，访客请求不逐个访问来源仓库。显式撤回优先于陈旧缓存。
+Cloudflare Direct Upload 使用 `CLOUDFLARE_ACCOUNT_ID`、`CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_PLUGINS_PROJECT`（默认 `zero-plugins`）。生产域名为 `plugins.zerodenet.org`，GitHub Pages 保留 `/plugins/` 备用路径。新版宿主通过 `/api/catalogs/{host}.json` 发现插件，直接到登记的发布者仓库查询版本。旧版仍可使用 `/api/plugins/{host}/{channel}.json` 或 `/api/plugins.json`。凭据只存在于 CI，访客请求不逐个访问来源仓库。显式撤回优先于陈旧缓存。

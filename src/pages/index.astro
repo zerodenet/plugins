@@ -8,12 +8,12 @@ const base = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL :
 <BaseLayout title="ZeroDeNet 插件市场">
   <section class="hero">
     <p class="eyebrow">ZERODENET 插件市场</p>
-    <h1>发现可靠的插件，<br /><em>拓展更多可能。</em></h1>
-    <p>集中浏览适用于 ZBoard 与 ZNet Sink 的插件。适用版本、发布来源和权限范围清晰可见，安装前再由宿主完成安全校验。</p>
+    <h1>搜索插件，<br /><em>找到适用的扩展。</em></h1>
+    <p>浏览 ZBoard 和 ZNet Sink 收录的插件，查看发布者与源码。请在宿主中检查兼容版本并确认安装权限。</p>
     <div class="hero-stats"><span><strong>{products.length}</strong> 个已收录产品</span><span><strong>2</strong> 个支持宿主</span><span><strong>安全校验</strong> 后安装</span></div>
   </section>
   <section class="directory" aria-labelledby="directory-title">
-    <div class="section-heading"><div><p class="eyebrow">插件目录</p><h2 id="directory-title">插件目录</h2></div><p>快照 {marketplace.snapshot_version.slice(7, 19)} · {marketplace.generated_at.slice(0, 10)}</p></div>
+    <div class="section-heading"><div><p class="eyebrow">插件目录</p><h2 id="directory-title">插件目录</h2></div><p>网站更新于 {marketplace.generated_at.slice(0, 10)}</p></div>
     <form class="filters" data-market-filters>
       <label><span>搜索</span><input type="search" name="q" placeholder="名称、简介或发布者" autocomplete="off" /></label>
       <label><span>宿主</span><select name="host"><option value="">全部宿主</option><option value="zboard">ZBoard</option><option value="znet-sink">ZNet Sink</option></select></label>

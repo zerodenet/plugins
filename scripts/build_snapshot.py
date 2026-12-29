@@ -225,6 +225,7 @@ def attach_releases(product, releases, release_feed=None):
             if target["host"] not in by_host:
                 continue
             by_host[target["host"]]["releases"].append({
+                **{k: target[k] for k in ("api_version", "ui_bridge", "requires_methods") if k in target},
                 "version": release["version"], "channel": release["channel"],
                 "published_at": release["published_at"], "notes_url": release["notes_url"],
                 "host_version": target["host_version"], "surfaces": target["surfaces"],
@@ -255,7 +256,22 @@ def previous_products(path):
 
 def build(registry, client, fixture_data=None, previous=None, generated_at=None):
     validate_registry(registry)
-    old = previous or {}
+    # A stale release is usable only under the exact same trust and target identities.
+    def identity(product):
+        return (product["repository"], product["publisher"], product["release_source"],
+                sorted((item["host"], item["package_id"]) for item in product["targets"]))
+
+    old = {}
+    for product in registry["products"]:
+        cached = (previous or {}).get(product["id"])
+        if not isinstance(cached, dict) or cached.get("id") != product["id"]:
+            continue
+        try:
+            if identity(cached) == identity(product):
+                old[product["id"]] = cached
+        except (KeyError, TypeError):
+            # Incomplete old snapshots cannot establish a publisher identity.
+            continue
     stale = []
     products = []
     for product in registry["products"]:

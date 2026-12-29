@@ -18,6 +18,9 @@ def read_zboard(path):
         manifest = json.loads(archive.read("manifest.json"))
         signature = json.loads(archive.read("signature.json"))
     return {
+        "requirements": {name: manifest["requires"][key] for name, key in
+                         (("api_version", "plugin_protocol"), ("ui_bridge", "ui_bridge"))
+                         if key in manifest.get("requires", {})},
         "host": "zboard",
         "package_id": manifest["id"],
         "version": manifest["version"],
@@ -27,7 +30,41 @@ def read_zboard(path):
     }
 
 
+def read_application(path):
+    with zipfile.ZipFile(path) as archive:
+        names = archive.namelist()
+        if len(names) > 258 or len(set(names)) != len(names) or sum(i.file_size for i in archive.infolist()) > 64 << 20:
+            raise ValueError("invalid application file index")
+        root = json.loads(archive.read("plugin.json"))
+        signature = json.loads(archive.read("META-INF/signature.json"))
+        indexed = root["files"]
+        if signature.get("format") != "znet-sink.plugin-package.v1" or set(names) != set(indexed) | {"plugin.json", "META-INF/signature.json"}:
+            raise ValueError("unsupported application layout")
+        for name, digest in indexed.items():
+            data = archive.read(name)
+            if digest["size"] != len(data) or digest["sha256"] != hashlib.sha256(data).hexdigest():
+                raise ValueError("application file digest mismatch")
+        registration = signature["registration"]
+        methods, capabilities, versions = set(), set(), set()
+        for component in root["components"]:
+            manifest = json.loads(archive.read(component["manifest"]))
+            if (manifest["plugin_id"], manifest["component_id"], manifest["version"]) != (root["plugin_id"], component["id"], root["version"]):
+                raise ValueError("component identity mismatch")
+            versions.add(manifest["api_version"])
+            methods.update(manifest.get("requires_methods", []))
+            for field in ("required", "optional"):
+                capabilities.update(item["capability"] for item in manifest.get(field, []))
+        if len(versions) != 1 or registration["id"] != root["plugin_id"] or set(registration["capabilities"]) != capabilities:
+            raise ValueError("inconsistent application identity or permissions")
+        return {"host": "znet-sink", "package_id": root["plugin_id"], "version": root["version"],
+                "surfaces": registration["surfaces"], "capabilities": sorted(capabilities),
+                "publisher": registration["publisher"], "signature": signature["signature"],
+                "requirements": {"api_version": versions.pop(), "requires_methods": sorted(methods)}}
+
+
 def read_znet_sink(path):
+    if zipfile.is_zipfile(path):
+        return read_application(path)
     envelope = json.loads(path.read_text())
     if envelope.get("format") != "znet-sink.plugin-package.v1":
         raise ValueError("unsupported ZNet Sink package")
@@ -69,11 +106,17 @@ def build(spec, root):
             version = package["version"]
         if package["version"] != version:
             raise ValueError("all packages in one release must use the same version")
+        if package.get("publisher", spec["publisher"]) != spec["publisher"]:
+            raise ValueError("package publisher mismatch")
+        requirements = package.get("requirements", {})
         target = grouped.setdefault(package["host"], {
+            **requirements,
             "host": package["host"], "package_id": package["package_id"],
             "host_version": spec["host_versions"][package["host"]],
             "surfaces": package["surfaces"], "capabilities": package["capabilities"], "artifacts": [],
         })
+        if {k: target[k] for k in ("api_version", "requires_methods", "ui_bridge") if k in target} != requirements:
+            raise ValueError("package requirements differ across platforms")
         if target["package_id"] != package["package_id"] or target["surfaces"] != package["surfaces"] \
                 or target["capabilities"] != package["capabilities"]:
             raise ValueError("packages for one target must declare identical identity and boundaries")

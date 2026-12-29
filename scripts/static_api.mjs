@@ -29,3 +29,20 @@ export function buildStaticPage(snapshot, host, channel) {
     items,
   };
 }
+
+// Keep the discovery source independent of release collection and its cache.
+export function buildDirectory(registry, host) {
+  if (!HOSTS.has(host) || registry.schema_version !== 3) throw new Error('invalid registry or host');
+  const plugins = [];
+  for (const product of registry.products) {
+    if (product.withdrawn) continue;
+    const target = product.targets.find(t => t.host === host);
+    if (!target) continue;
+    const { repository, publisher, release_source, name, description, license, maintainers,
+      homepage, documentation, security } = product;
+    plugins.push({ product_id: product.id, id: target.package_id, repository, publisher,
+      release_source, name, description, license, maintainers, homepage, documentation, security,
+      surfaces: target.surfaces, capabilities: target.capabilities });
+  }
+  return { schema_version: 2, host, plugins };
+}

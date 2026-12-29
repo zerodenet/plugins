@@ -1,4 +1,5 @@
 import base64
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -55,6 +56,36 @@ class ReleaseManifestTest(unittest.TestCase):
             self.assertEqual({item["host"] for item in document["release"]["targets"]}, {"zboard", "znet-sink"})
             self.assertTrue(all(len(item["artifacts"][0]["sha256"]) == 64 for item in document["release"]["targets"]))
             self.assertEqual(document["release"]["targets"][1]["capabilities"], ["network.request"])
+
+    def test_application_zip_projects_sdk_requirements_and_checks_index(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            board, sink = self.packages(root)
+            spec = self.spec(board, sink)
+            app_id = "org.example.bridge.sink"
+            component = json.dumps({"component_id": "sample", "plugin_id": app_id,
+                                    "version": "1.0.0", "api_version": 1,
+                                    "requires_methods": ["example_read"], "required": [
+                                        {"capability": "plugin.self.read"}]}).encode()
+            app = {"plugin_id": app_id, "version": "1.0.0", "components": [
+                {"id": "sample", "manifest": "component.json"}],
+                "files": {"component.json": {"size": len(component), "sha256": hashlib.sha256(component).hexdigest()}}}
+            signature = {"format": "znet-sink.plugin-package.v1",
+                         "registration": {"id": app_id, "publisher": spec["publisher"], "surfaces": [],
+                                          "capabilities": ["plugin.self.read"]},
+                         "signature": base64.b64encode(b"t" * 64).decode()}
+            for tampered in (False, True):
+                with zipfile.ZipFile(sink, "w") as archive:
+                    archive.writestr("plugin.json", json.dumps(app))
+                    archive.writestr("META-INF/signature.json", json.dumps(signature))
+                    archive.writestr("component.json", component + (b" " if tampered else b""))
+                if tampered:
+                    with self.assertRaisesRegex(ValueError, "digest"):
+                        build(spec, root)
+                else:
+                    target = build(spec, root)["release"]["targets"][1]
+                    self.assertEqual(target["api_version"], 1)
+                    self.assertEqual(target["requires_methods"], ["example_read"])
 
     def test_generator_rejects_mixed_package_versions(self):
         with tempfile.TemporaryDirectory() as directory:

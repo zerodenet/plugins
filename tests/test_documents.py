@@ -27,6 +27,20 @@ class DocumentsTest(unittest.TestCase):
                     missing.append(f"{document.relative_to(ROOT)} -> {target}")
         self.assertEqual(missing, [])
 
+    def test_registry_identity_does_not_drive_product_specific_code(self):
+        # Product IDs can also be ordinary words. Reject comparisons with
+        # literals rather than banning registry text anywhere in the codebase.
+        branch = re.compile(
+            r"""\b(?:product|target|item|entry|listing)(?:\.(?:id|product_id|package_id|repository)|"""
+            r"""\[['"](?:id|product_id|package_id|repository)['"]\])\s*(?:={2,3}|!={1,2})\s*['"][^'"]+['"]"""
+        )
+        self.assertRegex("if product['id'] == 'demo':", branch)
+        self.assertRegex("target.package_id === 'example.package'", branch)
+        for directory in ("src", "scripts"):
+            for path in (ROOT / directory).rglob("*"):
+                if path.suffix in (".mjs", ".ts", ".astro", ".py") and ".test." not in path.name:
+                    self.assertNotRegex(path.read_text(), branch, path)
+
     def test_site_has_no_product_specific_presentation_overrides(self):
         self.assertFalse((ROOT / "src/lib/presentation.ts").exists())
         source = "\n".join(path.read_text() for path in (ROOT / "src").rglob("*.astro"))

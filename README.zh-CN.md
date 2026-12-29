@@ -12,6 +12,8 @@
 
 生产域名为 `plugins.zerodenet.org`，使用 Cloudflare Pages，保留 GitHub Pages 备用。旧 [ZBoard](catalogs/zboard.json) 与 [ZNet Sink](catalogs/znet-sink.json) schema-v2 目录仅为自动生成的兼容投影。
 
+新版宿主从 `/api/catalogs/{host}.json` 读取目录，直接从登记的 GitHub Releases 检查版本。发布新版无需重新构建市场。
+
 ## 首次登记
 
 1. 在自己的仓库维护稳定的产品/包身份、签名身份、许可证和源码。
