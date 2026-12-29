@@ -1,6 +1,26 @@
 const HOSTS = new Set(['zboard', 'znet-sink']);
 const CHANNELS = new Set(['stable', 'rc', 'dev']);
 
+// Legacy snapshot clients only understand v1 APIs and version ranges.
+// They cannot evaluate method requirements, even on the same host release line.
+// Filter each target independently, including releases retained during an outage.
+export function buildLegacySnapshot(snapshot) {
+  return {
+    ...snapshot,
+    products: snapshot.products.map(product => ({
+      ...product,
+      targets: product.targets.map(target => ({
+        ...target,
+        releases: target.releases.filter(release =>
+          (release.api_version === undefined || release.api_version === 1) &&
+          (release.ui_bridge === undefined || release.ui_bridge === 1) &&
+          (release.requires_methods === undefined ||
+            (Array.isArray(release.requires_methods) && release.requires_methods.length === 0))),
+      })),
+    })),
+  };
+}
+
 export function buildStaticPage(snapshot, host, channel) {
   if (!HOSTS.has(host)) throw new Error(`unsupported static API host: ${host}`);
   if (!CHANNELS.has(channel)) throw new Error(`unsupported static API channel: ${channel}`);

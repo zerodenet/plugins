@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { artifactSizeLabel, hostVersionLabel } from '../src/lib/presentation.mjs';
-import { buildDirectory, buildStaticPage } from './static_api.mjs';
+import { buildDirectory, buildLegacySnapshot, buildStaticPage } from './static_api.mjs';
 
 const release = (channel) => ({
   version: channel === 'stable' ? '1.0.0' : '1.1.0-dev.1',
@@ -92,4 +92,37 @@ test('discovery preserves registered identities without releases and excludes wi
   assert.equal('releases' in plugins[0], false);
   assert.deepEqual(buildDirectory(registry, 'znet-sink').plugins, []);
   assert.throws(() => buildDirectory(registry, 'other'));
+});
+
+test('legacy views omit unsupported requirements without hiding the sibling package or older releases', () => {
+  const data = structuredClone(snapshot);
+  const [first, second] = data.products[0].targets;
+  first.releases[1].api_version = 1;
+  first.releases[1].ui_bridge = 1;
+  second.releases = [
+    { ...release('dev'), api_version: 1, requires_methods: ['example_method'] },
+    { ...release('stable'), requires_methods: [] },
+  ];
+  const original = structuredClone(data);
+  const legacy = buildLegacySnapshot(data);
+  assert.deepEqual(data, original);
+  assert.deepEqual(legacy.products[0].targets[0], first);
+  assert.deepEqual(legacy.products[0].targets[1].releases, [second.releases[1]]);
+  assert.equal(buildStaticPage(legacy, second.host, 'dev').total, 0);
+  assert.equal(buildStaticPage(legacy, second.host, 'stable').total, 1);
+  assert.equal(buildStaticPage(legacy, first.host, 'dev').total, 1);
+  assert.deepEqual(legacy.products[0].release_feed, data.products[0].release_feed);
+});
+
+test('legacy discovery keeps registrations but excludes future APIs even on stale products', () => {
+  const data = structuredClone(snapshot);
+  data.sources = { stale_products: [data.products[0].id] };
+  const target = data.products[0].targets[0];
+  target.releases[0].api_version = 2;
+  target.releases[1].ui_bridge = 2;
+  const legacy = buildLegacySnapshot(data);
+  assert.deepEqual(legacy.products[0].targets[0].releases, []);
+  assert.equal(legacy.products[0].id, data.products[0].id);
+  assert.equal(legacy.snapshot_version, data.snapshot_version);
+  assert.deepEqual(legacy.sources, data.sources);
 });

@@ -25,7 +25,21 @@ for (const path of required) {
   if (!info.isFile() || info.size === 0) throw new Error(`missing Pages artifact: ${path}`);
 }
 
-const fullSnapshot = JSON.parse(await readFile(new URL('api/plugins.json', dist), 'utf8'));
+const fullSnapshot = JSON.parse(await readFile(new URL('marketplace-snapshot.json', dist), 'utf8'));
+const legacy = JSON.parse(await readFile(new URL('api/plugins.json', dist), 'utf8'));
+function verifyLegacyTargets(products) {
+  for (const product of products) {
+    for (const target of product.targets) {
+      for (const release of target.releases) {
+        if (release.requires_methods?.length || (release.api_version ?? 1) !== 1 || (release.ui_bridge ?? 1) !== 1) {
+          throw new Error('unsupported requirement in legacy installation API');
+        }
+      }
+    }
+  }
+}
+if (legacy.snapshot_version !== fullSnapshot.snapshot_version) throw new Error('legacy snapshot version mismatch');
+verifyLegacyTargets(legacy.products);
 for (const host of ['zboard', 'znet-sink']) {
   const directory = JSON.parse(await readFile(new URL(`api/catalogs/${host}.json`, dist), 'utf8'));
   const legacy = JSON.parse(await readFile(new URL(`../catalogs/${host}.json`, import.meta.url), 'utf8'));
@@ -41,6 +55,7 @@ for (const host of ['zboard', 'znet-sink']) {
     if (page.page !== 1 || page.page_size !== 1000 || page.total !== page.items.length) {
       throw new Error(`${path}: invalid static page envelope`);
     }
+    verifyLegacyTargets(page.items);
     for (const product of page.items) {
       if (product.targets.length !== 1 || product.targets[0].host !== host) {
         throw new Error(`${path}: contains a target for another host`);

@@ -20,7 +20,7 @@
 
 数据分为三层：schema-v3 产品注册、schema-v1 作者发布清单和 schema-v1 派生快照。注册保存稳定产品 ID 与各宿主不可静默改写的包 ID；发布清单保存版本/频道、源提交、宿主兼容范围、平台、地址、大小、摘要和签名；快照将两者合并给网站与宿主查询。目录来源信任不能替代宿主验包，也不能由作者提交的新密钥自动提升。
 
-`GET /api/plugins.json` 提供网站发现使用的完整快照；`GET /api/plugins/{host}/{channel}.json` 提供按 ZBoard/ZNet Sink 与 Stable/RC/Dev 在构建期拆分的候选发行。宿主在本地按 `host_version`、`os` 与 `arch` 严格筛选，不借用另一宿主或不兼容平台的产物。源码已登记但无已验证产物时只出现在完整快照，不进入宿主频道文件。
+网站使用 `/marketplace-snapshot.json`。旧宿主读取 `/api/plugins.json` 或 `/api/plugins/{host}/{channel}.json`。这两类接口的可安装列表会略过依赖特定宿主方法、非 v1 API 或非 v1 UI 桥接协议的目标包。新宿主从目录取得仓库地址后直接校验发布者元数据。宿主在本地按 `host_version`、`os` 与 `arch` 严格筛选，不借用另一宿主或不兼容平台的产物。源码已登记但无已验证产物时只出现在完整快照，不进入宿主频道文件。
 
 Astro 页面和静态 JSON API 使用同一次快照结果，由 Cloudflare Pages 发布根路径正式站点，并由 GitHub Pages 保留仓库路径备用站点；两者都包含页面、快照、宿主/频道文件和 schema。首发不依赖 Cloudflare Worker。GitHub 凭据只在构建环境；在线浏览不逐项访问作者仓库。临时上游故障保留并标记最后可用发行，显式撤回始终优先。未来只有在出现鉴权写入、个性化或确需服务端检索时才考虑动态服务。
 
