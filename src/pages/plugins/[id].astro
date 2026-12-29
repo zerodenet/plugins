@@ -1,8 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { capabilityDescription, channelDescription, hostDescription, surfaceDescription } from '../../lib/host-contracts';
-import { latest, products, type Product } from '../../lib/marketplace';
-import { artifactSizeLabel, hostVersionLabel } from '../../lib/presentation.mjs';
+import { capabilityDescription, hostDescription, surfaceDescription } from '../../lib/host-contracts';
+import { products, type Product } from '../../lib/marketplace';
 
 export function getStaticPaths() {
   return products.map((product) => ({ params: { id: product.id }, props: { product } }));
@@ -11,10 +10,6 @@ export function getStaticPaths() {
 const { product } = Astro.props as { product: Product };
 const marketplaceRoot = import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`;
 const releasesUrl = `${product.repository}/releases`;
-const dateLabel = (value: string) => new Intl.DateTimeFormat('zh-CN', {
-  year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
-  timeZone: 'Asia/Shanghai',
-}).format(new Date(value));
 ---
 <BaseLayout title={`${product.name} · ZeroDeNet 插件市场`} description={product.description}>
   <section class="detail-hero">
@@ -28,11 +23,10 @@ const dateLabel = (value: string) => new Intl.DateTimeFormat('zh-CN', {
       </div>
     </div>
     <div class="detail-actions">
-      <a class="button primary" href={releasesUrl}>查看作者发布的版本</a>
+      <a class="button primary" href="#release-history">查看版本与下载</a>
       <a class="button" href={product.repository}>查看源代码</a>
       {product.homepage && <a class="button" href={product.homepage}>项目主页</a>}
       {product.documentation && <a class="button" href={product.documentation}>安装与使用文档</a>}
-      <a class="button" href="#release-history">查看发布记录</a>
     </div>
   </section>
 
@@ -41,44 +35,41 @@ const dateLabel = (value: string) => new Intl.DateTimeFormat('zh-CN', {
       <section id="compatibility">
         <p class="eyebrow">兼容信息</p>
         <h2>适配与安装</h2>
-        <p>以下记录可能滞后。请在对应宿主中检查更新，或前往发布者仓库查看最新发行。</p>
+        <p>请在宿主内核对版本兼容性、签名和权限，再确认安装。</p>
         <div class="target-list">
-          {product.targets.map((target) => {
-            const release = latest(target);
-            return <div class="target-card">
-              <div>
-                <div><strong>{hostDescription(target.host) || target.host}</strong><small>宿主标识 <code>{target.host}</code> · 包标识 <code>{target.package_id}</code></small></div>
-                {release && <span class={`channel ${release.channel}`}>{channelDescription(release.channel) || release.channel}</span>}
-              </div>
-              {release ? <>
-                <p>已收录版本 <strong>{release.version}</strong></p>
-                <p>支持宿主版本 <code>{hostVersionLabel(release.host_version)}</code></p>
-                <div class="artifact-list">{release.artifacts.map((artifact) => <a href={artifact.url} title={`${artifact.size} 字节`}>{artifact.os}/{artifact.arch} · {artifactSizeLabel(artifact.size)}</a>)}</div>
-              </> : <p>暂未收录适用于此宿主的安装包。</p>}
-            </div>;
-          })}
+          {product.targets.map((target) => <div class="target-card">
+            <strong>{hostDescription(target.host) || target.host}</strong>
+            <small>包标识 <code>{target.package_id}</code></small>
+          </div>)}
         </div>
       </section>
 
-      <section id="release-history">
-        <div class="section-row"><div><p class="eyebrow">发布动态</p><h2>发布记录</h2></div><a class="text-link" href={releasesUrl}>在 GitHub 查看全部 →</a></div>
-        {product.release_feed.length ? <div class="release-list">{product.release_feed.map((release) => <article class="release-item">
-          <div class="release-meta"><span class={`channel ${release.channel}`}>{release.prerelease ? '预发布' : '正式发布'}</span><time datetime={release.published_at} title={release.published_at}>{dateLabel(release.published_at)}</time>{release.validated ? <span class="verified-mark">市场清单已验证</span> : <span>未通过市场清单验证</span>}</div>
-          <h3><a href={release.url}>{release.name}</a></h3>
-          {release.body && <p class="release-body">{release.body}</p>}
-          {release.body_truncated && <p class="release-truncated">原始发布正文过长，页面仅保留原文开头；完整内容请打开该发布记录。</p>}
-          <div class="release-foot"><code>{release.tag}</code><span>{release.assets_count} 个附件</span><a href={release.url}>查看原始发布内容 →</a></div>
-        </article>)}</div> : <div class="empty-release"><strong>暂未取得公开发布记录</strong><p>发布记录由市场快照从已登记的 GitHub Releases 发行源读取。</p><a class="text-link" href={releasesUrl}>打开发行页 →</a></div>}
+      <section id="release-history" data-repository={product.repository}>
+        <div class="section-row">
+          <div><p class="eyebrow">GitHub Releases</p><h2>版本与下载</h2></div>
+          <a class="text-link" href={releasesUrl}>在 GitHub 查看全部 →</a>
+        </div>
+        <p class="section-intro">附件来自发布者，平台按文件名标注。请在宿主内确认兼容性。</p>
+        <div class="release-toolbar">
+          <span data-release-status role="status" aria-live="polite">可在 GitHub 查看发布记录和安装包。</span>
+          <button type="button" class="button" data-release-refresh hidden>刷新</button>
+        </div>
+        <div data-release-list class="release-list"></div>
       </section>
+      <script>
+        import { mountReleases } from '../../lib/release-view';
+        const section = document.querySelector<HTMLElement>('#release-history');
+        if (section) mountReleases(section);
+      </script>
 
       <section id="permissions">
         <p class="eyebrow">页面与能力</p>
-        <h2>版本申请权限</h2>
-        <p>展示当前推荐版本的声明；安装与更新时由宿主展示权限并请求确认。</p>
+        <h2>登记的页面与能力</h2>
+        <p>以下是发布者登记的范围。各版本可能不同，请以宿主安装时展示的请求为准。</p>
         {product.targets.map((target) => <div class="boundary">
           <strong><code>{target.host}</code></strong>
-          <div class="permission-group"><span>页面范围</span><ul>{(latest(target)?.surfaces || target.surfaces).map((surface) => <li>{surfaceDescription(target.host, surface) && <span>{surfaceDescription(target.host, surface)}</span>}<code>{surface}</code></li>)}</ul></div>
-          <div class="permission-group"><span>申请能力</span><ul>{(latest(target)?.capabilities || target.capabilities).map((capability) => <li>{capabilityDescription(target.host, capability) && <span>{capabilityDescription(target.host, capability)}</span>}<code>{capability}</code></li>)}</ul></div>
+          <div class="permission-group"><span>页面范围</span><ul>{target.surfaces.map((surface) => <li>{surfaceDescription(target.host, surface) && <span>{surfaceDescription(target.host, surface)}</span>}<code>{surface}</code></li>)}</ul></div>
+          <div class="permission-group"><span>申请能力</span><ul>{target.capabilities.map((capability) => <li>{capabilityDescription(target.host, capability) && <span>{capabilityDescription(target.host, capability)}</span>}<code>{capability}</code></li>)}</ul></div>
         </div>)}
       </section>
 

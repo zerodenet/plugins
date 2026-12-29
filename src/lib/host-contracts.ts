@@ -26,13 +26,6 @@ const hosts: Record<string, string> = {
   'znet-sink': 'ZNet Sink',
 };
 
-const channels: Record<string, string> = {
-  stable: '正式版',
-  rc: '候选版',
-  dev: '开发预览版',
-};
-
 export const hostDescription = (key: string) => hosts[key];
-export const channelDescription = (key: string) => channels[key];
 export const surfaceDescription = (host: string, key: string) => hostContracts[host]?.surfaces[key];
 export const capabilityDescription = (host: string, key: string) => hostContracts[host]?.capabilities[key];

@@ -12,6 +12,8 @@
     pnpm build
     git diff --check
 
-`pnpm build` 明确使用带测试标识的 `tests/fixtures/releases.json`，因此本地可复现构建只生成源码登记状态。生产构建不传 `--fixture` 执行 `scripts/build_snapshot.py`，随后执行 `pnpm build:site`，生成网站、完整快照和六个宿主/频道静态 API 文件。
+`pnpm build` 和 `pnpm dev` 无需发行样本或快照。构建后运行 `pnpm exec playwright-core install chromium` 或用 `CHROME_BIN` 指定本机浏览器，再执行 `pnpm test:browser`。测试拦截外部请求。
+
+单独执行 `pnpm snapshot:offline && pnpm build:legacy` 在 `.generated/legacy/` 验证旧接口。禁止部署测试样本产物。生产兼容任务复用缓存或运行不带样本的 `scripts/build_snapshot.py`。
 
 只编辑 `catalogs/plugins.json`，再运行 `python3 scripts/generate_catalogs.py` 更新兼容投影。快照、站点输出、安装包、私钥和凭据都不入库；宿主安装器与插件源码继续留在各自仓库。

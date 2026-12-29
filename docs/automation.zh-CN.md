@@ -15,6 +15,8 @@
 
 ## 发布
 
-`refresh-snapshot.yml` 每三小时请求刷新网站和旧版快照，定时任务停用不影响新版宿主查询发布者版本。`publish-marketplace.yml` 在相关 main 变更或收到手动调度时取得有界发行元数据；来源故障保留上次可用信息，同一快照分别构建 GitHub Pages 和 Cloudflare Pages。权限和界面扩大不会过滤版本，宿主独立校验和授权所选安装包。
+`publish-marketplace.yml` 由 main 相关变更或手动运行触发，已移除定时任务。Astro 只用登记表构建搜索、详情页和宿主目录。打开详情时，浏览器直接查询对应仓库的公开 GitHub Releases。新版宿主从 `/api/catalogs/{host}.json` 发现插件，自行查询登记的发行源。
+
+登记表和采集代码未变时，旧宿主任务复用最近的缓存。缓存缺失、输入变化或手动勾选 `refresh_legacy` 时重新生成兼容数据。上游临时故障时，仅相同且未撤回的身份可沿用上次可用发行。两套 Pages 在网站构建完成后合入兼容文件。兼容任务失败时停止部署，避免整站替换删除旧接口。
 
 Cloudflare Direct Upload 使用 `CLOUDFLARE_ACCOUNT_ID`、`CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_PLUGINS_PROJECT`（默认 `zero-plugins`）。生产域名为 `plugins.zerodenet.org`，GitHub Pages 保留 `/plugins/` 备用路径。新版宿主通过 `/api/catalogs/{host}.json` 发现插件，直接到登记的发布者仓库查询版本。旧版仍可使用 `/api/plugins/{host}/{channel}.json` 或 `/api/plugins.json`。凭据只存在于 CI，访客请求不逐个访问来源仓库。显式撤回优先于陈旧缓存。

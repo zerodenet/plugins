@@ -6,6 +6,7 @@ on:
       - 'catalogs/**'
       - 'scripts/build_snapshot.py'
       - 'scripts/marketplace_schema.py'
+      - 'scripts/publish_directory.mjs'
       - 'scripts/publish_snapshot.mjs'
       - 'scripts/static_api.mjs'
       - 'scripts/static_api.test.mjs'
@@ -17,6 +18,11 @@ on:
       - 'pnpm-lock.yaml'
       - '.github/workflows/publish-marketplace.yml'
   workflow_dispatch:
+    inputs:
+      refresh_legacy:
+        description: Refresh publisher data for legacy hosts
+        type: boolean
+        default: false
 permissions:
   contents: read
   pages: write
@@ -25,13 +31,10 @@ concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
-  publish:
+  site:
     if: github.repository == 'zerodenet/plugins' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,19 +51,10 @@ jobs:
         with:
           node-version: '22'
           cache: pnpm
-      - uses: actions/cache@v4
-        with:
-          path: .cache/marketplace-snapshot.json
-          key: marketplace-snapshot-${{ github.run_id }}
-          restore-keys: marketplace-snapshot-
       - run: pnpm install --frozen-lockfile
       - run: python3 -m unittest discover -s tests
       - run: pnpm test:static-api
       - run: python3 scripts/validate.py
-      - name: Build the bounded publisher snapshot
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: python3 scripts/build_snapshot.py --previous .cache/marketplace-snapshot.json
       - name: Build the GitHub Pages site
         env:
           MARKETPLACE_SITE_ORIGIN: ${{ steps.pages.outputs.origin }}
@@ -68,16 +62,78 @@ jobs:
         run: pnpm build:site
       - uses: actions/upload-artifact@v4
         with:
-          name: marketplace-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            dist
-            .generated/marketplace-snapshot.json
-          include-hidden-files: true
-          retention-days: 30
-      - name: Save the last usable snapshot for publisher outages
+          name: site
+          path: dist
+          overwrite: true
+          if-no-files-found: error
+
+  legacy:
+    if: github.repository == 'zerodenet/plugins' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/cache/restore@v4
+        id: previous
+        with:
+          path: .cache/marketplace-snapshot.json
+          key: marketplace-snapshot-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: marketplace-snapshot-
+      - name: Prepare legacy host data
+        id: compatibility
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          REFRESH: ${{ inputs.refresh_legacy }}
+          PREVIOUS: ${{ steps.previous.outputs.cache-matched-key }}
+          PREFIX: marketplace-snapshot-${{ hashFiles('catalogs/plugins.json', 'scripts/build_snapshot.py', 'scripts/marketplace_schema.py') }}-
         run: |
-          mkdir -p .cache
-          cp .generated/marketplace-snapshot.json .cache/marketplace-snapshot.json
+          mkdir -p .generated .cache
+          if [[ "$REFRESH" != true && "$PREVIOUS" == "$PREFIX"* && -s .cache/marketplace-snapshot.json ]]; then
+            cp .cache/marketplace-snapshot.json .generated/
+          else
+            python3 scripts/build_snapshot.py --previous .cache/marketplace-snapshot.json
+            cp .generated/marketplace-snapshot.json .cache/
+            echo "key=$PREFIX${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
+          fi
+      - run: node scripts/publish_snapshot.mjs
+      - uses: actions/cache/save@v4
+        if: steps.compatibility.outputs.key
+        with:
+          path: .cache/marketplace-snapshot.json
+          key: ${{ steps.compatibility.outputs.key }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: legacy-api
+          path: .generated/legacy
+          overwrite: true
+          if-no-files-found: error
+
+  publish:
+    needs: [site, legacy]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: legacy-api
+          path: dist
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
@@ -105,15 +161,15 @@ jobs:
           node-version: '22'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@v4
-        with:
-          name: marketplace-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: .
       - name: Build the Cloudflare Pages site
         env:
           MARKETPLACE_SITE_ORIGIN: https://plugins.zerodenet.org
           MARKETPLACE_BASE_PATH: /
         run: pnpm build:site
+      - uses: actions/download-artifact@v4
+        with:
+          name: legacy-api
+          path: dist
       - name: Require CLOUDFLARE_API_TOKEN
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

@@ -55,6 +55,18 @@ class DocumentsTest(unittest.TestCase):
         self.assertNotIn("assets_count:", source)
         self.assertNotIn("package_id:", source)
 
+    def test_site_build_and_runtime_do_not_require_legacy_data(self):
+        scripts = json.loads((ROOT / "package.json").read_text())["scripts"]
+        for name in ("dev", "build", "build:site"):
+            self.assertNotRegex(scripts[name], r"snapshot|legacy|fixture")
+        for path in (ROOT / "src").rglob("*"):
+            if path.suffix in (".astro", ".ts", ".mjs"):
+                self.assertNotRegex(path.read_text(), r"marketplace-snapshot|/api/plugins[./]|\.generated/", path)
+        for workflow in (ROOT / ".github/workflows").glob("*.yml"):
+            content = workflow.read_text()
+            if "snapshot" in content or "publish-marketplace" in content:
+                self.assertNotRegex(content, r"(?m)^\s*schedule\s*:", workflow)
+
     def test_host_contract_labels_are_separate_from_product_metadata(self):
         source = (ROOT / "src/lib/host-contracts.ts").read_text()
         self.assertIn("zboard.ui.page.v1", source)

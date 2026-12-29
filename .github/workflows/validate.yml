@@ -28,6 +28,9 @@ jobs:
       - run: python3 -m unittest discover -s tests
       - run: pnpm test:static-api
       - run: pnpm build
+      - run: pnpm exec playwright-core install --with-deps chromium
+      - run: pnpm test:browser
+      - run: pnpm snapshot:offline && pnpm build:legacy
       - name: Validate admission catalogs
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}

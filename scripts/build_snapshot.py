@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the bounded, derived marketplace snapshot used by the site and API."""
+"""Build the bounded compatibility snapshot for legacy hosts."""
 from __future__ import annotations
 
 import argparse

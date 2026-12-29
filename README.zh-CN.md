@@ -8,7 +8,7 @@
 
 [catalogs/plugins.json](catalogs/plugins.json) 是唯一产品登记。发布者通过登记或资料更新表单提交固定发行中的 `marketplace-entry.json`。自动化校验来源控制权、身份和元数据一致性后，原样登记完整 `listing`；不等待管理员批准标签，不创建入驻 PR。
 
-正式版、RC、Dev 和安装包由发布者自己的仓库管理。市场从公开发行生成站点、统一快照和六个宿主/频道静态接口。权限或界面范围扩大不会导致版本被排除，也不需要重新申请登记。宿主独立校验签名、兼容性和安装包，展示申请权限、获取用户确认，并执行运行时授权。
+正式版、RC、Dev 和安装包由发布者自己的仓库管理。Astro 只用登记表构建搜索、详情页和宿主目录。打开详情时，浏览器直接查询对应仓库的公开 GitHub Releases。新版宿主从 `/api/catalogs/{host}.json` 发现插件，自行查询登记的发行源。插件日常发版无需重建市场。权限或界面范围扩大不会导致版本被排除，也不需要重新申请登记。宿主独立校验签名、兼容性和安装包，展示申请权限、获取用户确认，并执行运行时授权。
 
 生产域名为 `plugins.zerodenet.org`，使用 Cloudflare Pages，保留 GitHub Pages 备用。旧 [ZBoard](catalogs/zboard.json) 与 [ZNet Sink](catalogs/znet-sink.json) schema-v2 目录仅为自动生成的兼容投影。
 

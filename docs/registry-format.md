@@ -16,7 +16,9 @@ Each GitHub Release provides `marketplace-entry.json` schema version 1: product/
 
 The package generator reads signed `.zbplugin` and `.zspkg` files and never executes them. Hosts independently verify package signatures and require user confirmation for permissions according to host policy.
 
-## Derived snapshot
+## Discovery and legacy export
+
+Astro builds search, product pages and host directories from the registry alone. Opening a product queries its public GitHub Releases from the browser. New hosts use `/api/catalogs/{host}.json` and resolve releases directly from the registered source. The separate legacy export preserves `/marketplace-snapshot.json`, `/api/plugins.json` and the six `/api/plugins/{host}/{channel}.json` files. Installation lists omit packages requiring host methods or API/UI bridge versions beyond v1.
 
 The schema-v1 snapshot joins current registry metadata, at most 20 publisher release-feed items and valid per-target releases. Only target `releases` participate in installation selection. Permission expansion remains discoverable. Target-level declaration arrays summarize the union of registered and discoverable release declarations for older consumer compatibility; they do not authorize any selected package. Release-level arrays remain exact.
 

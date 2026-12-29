@@ -1,21 +1,15 @@
+import { existsSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import { readdir, readFile, stat } from 'node:fs/promises';
 
 const dist = new URL('../dist/', import.meta.url);
 const configuredBase = process.env.MARKETPLACE_BASE_PATH || '/';
 const base = `/${configuredBase.replace(/^\/+|\/+$/g, '')}${configuredBase === '/' ? '' : '/'}`;
 const required = [
-  'marketplace-snapshot.json',
-  'api/plugins.json',
   'api/catalogs/plugins.json',
   'api/catalogs/zboard.json',
   'api/catalogs/znet-sink.json',
-  'api/plugins/zboard/stable.json',
-  'api/plugins/zboard/rc.json',
-  'api/plugins/zboard/dev.json',
-  'api/plugins/znet-sink/stable.json',
-  'api/plugins/znet-sink/rc.json',
-  'api/plugins/znet-sink/dev.json',
-  'schemas/marketplace-snapshot.schema.json',
+  'index.html',
   'schemas/product-registry.schema.json',
   'schemas/release-manifest.schema.json',
 ];
@@ -25,45 +19,24 @@ for (const path of required) {
   if (!info.isFile() || info.size === 0) throw new Error(`missing Pages artifact: ${path}`);
 }
 
-const fullSnapshot = JSON.parse(await readFile(new URL('marketplace-snapshot.json', dist), 'utf8'));
-const legacy = JSON.parse(await readFile(new URL('api/plugins.json', dist), 'utf8'));
-function verifyLegacyTargets(products) {
-  for (const product of products) {
-    for (const target of product.targets) {
-      for (const release of target.releases) {
-        if (release.requires_methods?.length || (release.api_version ?? 1) !== 1 || (release.ui_bridge ?? 1) !== 1) {
-          throw new Error('unsupported requirement in legacy installation API');
-        }
-      }
-    }
-  }
+for (const path of ['marketplace-snapshot.json', 'schemas/marketplace-snapshot.schema.json', 'api/plugins.json', 'api/plugins/']) {
+  if (existsSync(new URL(path, dist))) throw new Error('legacy API leaked into the site build: ' + path);
 }
-if (legacy.snapshot_version !== fullSnapshot.snapshot_version) throw new Error('legacy snapshot version mismatch');
-verifyLegacyTargets(legacy.products);
+const registry = JSON.parse(await readFile(new URL('../catalogs/plugins.json', import.meta.url)));
+const directory = JSON.parse(await readFile(new URL('api/catalogs/plugins.json', dist)));
+if (!isDeepStrictEqual(directory.products, registry.products.filter(product => !product.withdrawn))) {
+  throw new Error('directory differs from active registrations');
+}
+for (const product of registry.products) {
+  const detail = new URL('plugins/' + product.id + '/index.html', dist);
+  if (existsSync(detail) === Boolean(product.withdrawn)) throw new Error('incorrect detail visibility: ' + product.id);
+}
 for (const host of ['zboard', 'znet-sink']) {
   const directory = JSON.parse(await readFile(new URL(`api/catalogs/${host}.json`, dist), 'utf8'));
   const legacy = JSON.parse(await readFile(new URL(`../catalogs/${host}.json`, import.meta.url), 'utf8'));
-  const { isDeepStrictEqual } = await import('node:util');
   if (directory.host !== host || directory.plugins.some(p => !p.product_id || p.releases)
       || !isDeepStrictEqual(directory.plugins.map(({ product_id, ...plugin }) => plugin), legacy.plugins)) {
     throw new Error(`invalid ${host} directory projection`);
-  }
-  for (const channel of ['stable', 'rc', 'dev']) {
-    const path = `api/plugins/${host}/${channel}.json`;
-    const page = JSON.parse(await readFile(new URL(path, dist), 'utf8'));
-    if (page.snapshot_version !== fullSnapshot.snapshot_version) throw new Error(`${path}: snapshot version mismatch`);
-    if (page.page !== 1 || page.page_size !== 1000 || page.total !== page.items.length) {
-      throw new Error(`${path}: invalid static page envelope`);
-    }
-    verifyLegacyTargets(page.items);
-    for (const product of page.items) {
-      if (product.targets.length !== 1 || product.targets[0].host !== host) {
-        throw new Error(`${path}: contains a target for another host`);
-      }
-      if (!product.targets[0].releases.length || product.targets[0].releases.some((release) => release.channel !== channel)) {
-        throw new Error(`${path}: contains a release for another channel`);
-      }
-    }
   }
 }
 

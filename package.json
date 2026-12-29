@@ -9,11 +9,13 @@
   },
   "scripts": {
     "snapshot:offline": "python3 scripts/build_snapshot.py --fixture tests/fixtures/releases.json",
-    "build": "pnpm snapshot:offline && pnpm build:site",
-    "build:site": "astro check && astro build && node scripts/publish_snapshot.mjs && node scripts/verify_pages_build.mjs",
-    "dev": "pnpm snapshot:offline && astro dev",
-    "test:static-api": "node --test scripts/static_api.test.mjs",
-    "test": "python3 -m unittest discover -s tests && pnpm test:static-api"
+    "build": "pnpm build:site",
+    "build:site": "astro check && astro build && node scripts/publish_directory.mjs && node scripts/verify_pages_build.mjs",
+    "dev": "astro dev",
+    "test:static-api": "node --test scripts/*.test.mjs",
+    "test": "python3 -m unittest discover -s tests && pnpm test:static-api",
+    "test:browser": "node --test tests/browser.mjs",
+    "build:legacy": "node scripts/publish_snapshot.mjs"
   },
   "dependencies": {
     "@astrojs/check": "0.9.4",
@@ -21,6 +23,7 @@
     "typescript": "5.6.2"
   },
   "devDependencies": {
+    "playwright-core": "1.62.1",
     "wrangler": "4.115.0"
   },
   "pnpm": {
